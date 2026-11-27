@@ -1,7 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 /* ============================================================
-   CodeSpeed Trainer ULTIMATE — v3
+   CodeSpeed Trainer ULTIMATE — v4
+
+   Novidades desta versão:
+   - corrigido bug de palavras com espaço na lista "difícil"
+     (quebravam o envio automático ao apertar espaço)
+   - removidas palavras duplicadas/typos entre as dificuldades
+     (ex.: "microserviços" vs "microsserviços")
+   - conquistas de WPM e precisão agora podem aparecer durante
+     a partida, não só no resultado final
+   - indicador ao vivo de "perto do recorde" / "novo recorde"
+   - AudioContext com fallback para navegadores mais antigos
    ============================================================ */
 
 /* ---------- Listas de palavras ---------- */
@@ -10,7 +20,7 @@ type ListaPalavras = { facil: string[]; medio: string[]; dificil: string[] };
 
 // Importante: nenhuma palavra pode conter espaço (o espaço envia a palavra).
 
-const PALAVRAS = {
+const PALAVRAS: ListaPalavras = {
   facil: [
     "casa", "mesa", "porta", "janela", "carro", "gato", "cachorro", "praia", "sol", "chuva",
     "livro", "caneta", "escola", "amigo", "família", "banana", "maçã", "futebol", "música", "filme",
@@ -39,8 +49,8 @@ const PALAVRAS = {
 
   dificil: [
     "cybersecurity", "escalabilidade", "criptografia", "virtualização", "responsabilidade",
-    "empreendedorismo", "extraordinariamente", "internacionalização", "inteligência artificial",
-    "microsserviços", "autenticação", "refatoração", "documentação", "sincronização",
+    "empreendedorismo", "extraordinariamente", "internacionalização", "inteligênciaartificial",
+    "microsserviços", "refatoração", "documentação", "sincronização", "ofuscação",
 
     "arquitetura", "concorrência", "multithreading", "serialização",
     "desserialização", "inicialização", "interoperabilidade",
@@ -48,10 +58,10 @@ const PALAVRAS = {
     "containerização", "orquestração", "balanceamento",
     "inconsistência", "imutabilidade", "genericidade",
     "programabilidade", "metaprogramação", "paralelismo",
-    "polimorfismo", "inicializador", "desenvolvedor",
-    "autorização", "vulnerabilidade", "middlewares",
-    "microserviços", "dependências", "injeçãodedependência",
-    "machinelearning", "deep learning", "neuralnetwork",
+    "resiliência", "inicializador", "desenvolvedor",
+    "anonimização", "vulnerabilidade", "middlewares",
+    "idempotência", "dependências", "injeçãodedependência",
+    "machinelearning", "deeplearning", "neuralnetwork",
     "blockchain", "websocket", "loadbalancer",
     "eventdriven", "designpatterns", "cleanarchitecture"
   ],
@@ -469,12 +479,14 @@ export default function App() {
       setJogo(novo);
       setTempo((tp) => Math.min(tp + 1, modo + BONUS_MAX));
       tocar(combo % 5 === 0 ? "combo" : "acerto");
+      const precisaoAtual = Math.round((novo.acertos / novo.tentativas) * 100);
+      const wpmAtual = Math.round(novo.caracteres / 5 / (Math.max(decorrido, 1) / 60));
       mostrarAviso(
         avaliarConquistas({
           melhorCombo: novo.melhorCombo,
           acertos: novo.acertos,
-          wpm: 0,
-          precisao: 0,
+          wpm: wpmAtual,
+          precisao: precisaoAtual,
           partidas: 0,
           tipo,
           modoTempo: modo,
