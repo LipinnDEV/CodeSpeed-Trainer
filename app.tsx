@@ -1,18 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
-/* ============================================================
-   CodeSpeed Trainer ULTIMATE — v4
-
-   Novidades desta versão:
-   - corrigido bug de palavras com espaço na lista "difícil"
-     (quebravam o envio automático ao apertar espaço)
-   - removidas palavras duplicadas/typos entre as dificuldades
-     (ex.: "microserviços" vs "microsserviços")
-   - conquistas de WPM e precisão agora podem aparecer durante
-     a partida, não só no resultado final
-   - indicador ao vivo de "perto do recorde" / "novo recorde"
-   - AudioContext com fallback para navegadores mais antigos
-   ============================================================ */
 
 /* ---------- Listas de palavras ---------- */
 
@@ -306,6 +293,15 @@ export default function App() {
     return Math.round(jogo.caracteres / 5 / minutos);
   }, [jogo.caracteres, decorrido]);
 
+  // Indicador ao vivo: só aparece durante a partida, quando faz sentido
+  const mensagemRecorde = useMemo(() => {
+    if (!jogando || jogo.pontos === 0) return null;
+    if (jogo.pontos > recordePessoal) return "🎉 Novo recorde pessoal!";
+    const faltam = recordePessoal - jogo.pontos;
+    if (faltam > 0 && faltam <= 20) return `🔥 Faltam ${faltam} pontos para o recorde!`;
+    return null;
+  }, [jogando, jogo.pontos, recordePessoal]);
+
   const t = temaEscuro
     ? {
         pagina: "bg-zinc-950 text-zinc-100",
@@ -334,7 +330,10 @@ export default function App() {
   function tocar(efeito: Som) {
     if (!som) return;
     try {
-      if (!audioRef.current) audioRef.current = new window.AudioContext();
+      if (!audioRef.current) {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        audioRef.current = new AudioCtx();
+      }
       const ctx = audioRef.current;
       const osc = ctx.createOscillator();
       const ganho = ctx.createGain();
@@ -722,6 +721,12 @@ export default function App() {
               </div>
             </div>
 
+            {mensagemRecorde && (
+              <p className={`text-center text-sm font-bold ${destaque.texto}`}>
+                {mensagemRecorde}
+              </p>
+            )}
+
             <div
               onClick={() => inputRef.current?.focus()}
               className={`rounded-3xl border p-8 text-center transition-colors min-h-[9rem] flex flex-col items-center justify-center ${
@@ -745,6 +750,7 @@ export default function App() {
               ) : (
                 <>
                   <p
+                    data-testid="palavra-atual"
                     className={`text-3xl md:text-5xl font-bold tracking-wide break-all ${
                       tipo === "codigo" ? "font-mono" : ""
                     }`}
